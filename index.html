@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>小火箭分流配置 · Johnshall</title>
 <style>
   :root { --bg:#edf2fb; --card:#fff; --ink:#10213c; --muted:#53657d; --line:#dfe6f1; --link:#174ebe; --soft:#eef4ff; --warn:#9c4607 }
@@ -36,6 +36,12 @@
   .help { margin:16px 0 20px; font-size:14px; line-height:1.65 }
   .back { display:block; padding:16px 0 0; border-top:1px solid var(--line); font-size:14px; text-align:center }
   .warn { color:var(--warn) }
+  #checks { margin-top:16px; padding:14px 16px; border-radius:14px; background:var(--soft) }
+  #checks p { font-size:14px; margin-top:5px }
+  #checks .pass { color:#08734f }
+  @media (prefers-color-scheme:dark) { #checks .pass { color:#74e5be } }
+  #checks #checked { font-size:12px; padding-top:9px; border-top:1px solid var(--line); margin-top:10px }
+  #gsouLink { margin-top:20px; padding:14px 12px; background:var(--soft); border-radius:10px }
   #choices { margin-top:14px }
   #choices a { display:flex; align-items:center; justify-content:space-between; color:var(--ink); padding:14px 0; border-bottom:1px solid var(--line) }
   #choices a::after { content:"›"; line-height:1; font-size:23px; color:var(--link) }
@@ -64,6 +70,12 @@
   <section id="detail" hidden>
     <h1 id="name"></h1>
     <p id="note"></p>
+    <div id="checks" hidden aria-live="polite">
+      <strong id="health">正在读取最近的检查结果…</strong>
+      <p id="dns"></p>
+      <p>iPhone 是否使用指定 DNS，需在小火箭里核对日志。</p>
+      <p id="checked"></p>
+    </div>
     <a id="source"></a>
     <a id="open">在小火箭中打开 <span aria-hidden="true">↗</span></a>
     <button type="button" id="copy" aria-live="polite">复制配置地址</button>
@@ -74,6 +86,7 @@
     <h1>选择分流配置</h1>
     <p id="intro">点选一份配置，按提示在小火箭中打开。</p>
     <nav id="choices" aria-label="分流配置"></nav>
+    <a class="back" id="gsouLink" href="?status=gsou">GsouCloud 美英节点 DNS 模块与状态 →</a>
   </section>
   <noscript>请在 Safari 中启用 JavaScript，再打开本页。</noscript>
 </main>
@@ -94,13 +107,48 @@
     ['sr_ad_only', '仅去广告（补充规则）', '只有拦截规则，请勿单独设为主配置。']
   ];
   const byId = id => document.getElementById(id);
+  async function showStatus() {
+    byId('checks').hidden = false;
+    const health = byId('health');
+    try {
+      const response = await fetch('./status.json', { cache:'no-store', credentials:'omit' });
+      if (!response.ok) throw Error();
+      const s = await response.json();
+      const age = Date.now() - Date.parse(s.checked);
+      if (!Number.isFinite(age) || !Number.isInteger(s.active)) throw Error();
+      const recent = age < 36 * 3600000;
+      const ok = s.state === 'ok' && s.tested === s.passed && s.passed === s.active && s.active > 0;
+      const reason = { subscription:'订阅读取或筛选失败', config:'官方 DNS 配置检查失败', dns:'DNS 解析检查未通过' };
+      health.textContent = !recent ? '最近 36 小时没有新检查' : ok ? '同步成功 · 官方 DNS 解析通过' :
+        (reason[s.state] || '本次检查失败') + (s.active ? '，保留上次版本' : '，暂无可用模块');
+      health.className = ok && recent ? 'pass' : 'warn';
+      byId('dns').textContent = '覆盖 ' + s.active + ' 个域名' +
+        (Number.isInteger(s.tested) ? ' · 解析通过 ' + s.passed + ' / ' + s.tested : '');
+      const date = str => new Date(str).toLocaleString('zh-CN', {timeZone:'Asia/Shanghai', hour12:false, dateStyle:'short', timeStyle:'short'});
+      byId('checked').textContent = '北京时间 ' + date(s.checked) + ' 检查' +
+        (!ok && s.success ? '，上次成功于 ' + date(s.success) : '');
+    } catch {
+      health.textContent = '暂时无法读取检查结果，请稍后刷新';
+      health.className = 'warn';
+    }
+  }
   // Only fixed IDs can select an upstream file. Never forward an incoming URL.
-  const selected = profiles.find(([id]) => location.search === '?id=' + id && !location.hash);
+  const gsou = ['?id=gsou','?status=gsou'].includes(location.search) && !location.hash;
+  const selected = gsou ? ['gsou', '美英节点专用 DNS', '按完整节点域名匹配。其他机场使用相同域名时也会命中。'] :
+    profiles.find(([id]) => location.search === '?id=' + id && !location.hash);
   if (selected) {
     const [id, name, note] = selected;
-    const file = id + '.conf';
-    const url = 'https://johnshall.github.io/Shadowrocket-ADBlock-Rules-Forever/' + file;
-    const target = 'shadowrocket://config/add/' + url;
+    const file = gsou ? 'Gsou-US-UK.module' : id + '.conf';
+    const url = (gsou ? 'https://hui950319.github.io/shadowrocket-import/' :
+      'https://johnshall.github.io/Shadowrocket-ADBlock-Rules-Forever/') + file;
+    const target = gsou ? 'shadowrocket://install?module=' + encodeURIComponent(url) : 'shadowrocket://config/add/' + url;
+    if (gsou) {
+      document.querySelector('header div').textContent = 'GsouCloud · 远程模块';
+      byId('open').textContent = '在小火箭中安装模块 ↗';
+      byId('copy').textContent = '复制模块地址';
+      document.querySelector('.help').textContent = '如未跳转，请用 Safari 打开本页。安装后在「配置 → 模块」启用远程版，停用同名本地版。到「设置 → 更新 → 模块」打开自动后台更新，建议每天一次。';
+      showStatus();
+    }
     document.title = name + ' · 小火箭';
     byId('name').textContent = name;
     byId('note').textContent = note;
@@ -108,18 +156,19 @@
     byId('source').href = url;
     byId('source').textContent = file + ' ↗';
     byId('open').href = target;
+    const copyLabel = byId('copy').textContent;
     byId('copy').onclick = async function () {
       try {
         await navigator.clipboard.writeText(url);
         this.textContent = '已复制地址';
-        setTimeout(() => { this.textContent = '复制配置地址'; }, 1800);
+        setTimeout(() => { this.textContent = copyLabel; }, 1800);
       } catch {
-        window.prompt('请长按复制配置地址', url);
+        window.prompt('请长按复制地址', url);
       }
     };
     byId('detail').hidden = false;
     // Finish loading the fallback controls before handing off to the app.
-    if (window === window.top) {
+    if (window === window.top && location.search !== '?status=gsou') {
       window.addEventListener('load', () => requestAnimationFrame(() => location.assign(target)), { once: true });
     }
   } else {
