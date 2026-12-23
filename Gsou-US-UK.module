@@ -1,0 +1,20 @@
+#!name=GsouCloud US UK DNS
+#!desc=仅为 13 个美英节点域名指定 DNS。请在小火箭中检查解析日志。
+
+[Rule]
+DOMAIN,dns.cmfro.com,DIRECT
+
+[Host]
+adakv1-g01.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv1-u01.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv1-u02.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv1-u03.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv1-u04.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv1-u05.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv2-g01.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv2-u01.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv2-u02.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv2-u03.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv2-u04.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv2-u05.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
+adakv2-u06.shzxvgs.com = server:h3://dns.cmfro.com:8443/dns-query
